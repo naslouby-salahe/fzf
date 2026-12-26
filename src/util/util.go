@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/mattn/go-isatty"
 	"github.com/rivo/uniseg"
@@ -92,13 +93,14 @@ func RunOnce(f func()) func() {
 	}
 }
 
-// Once returns a function that returns the specified boolean value only once
+// Once returns a concurrency-safe function that returns the specified boolean value only once.
 func Once(nextResponse bool) func() bool {
-	state := nextResponse
+	var called atomic.Bool
 	return func() bool {
-		prevState := state
-		state = !nextResponse
-		return prevState
+		if called.CompareAndSwap(false, true) {
+			return nextResponse
+		}
+		return !nextResponse
 	}
 }
 

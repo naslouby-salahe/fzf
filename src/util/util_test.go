@@ -3,6 +3,8 @@ package util
 import (
 	"math"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -74,6 +76,27 @@ func TestOnce(t *testing.T) {
 	}
 	if o() {
 		t.Error("Expected: false")
+	}
+}
+
+func TestRunOnceConcurrentCalls(t *testing.T) {
+	var calls atomic.Int32
+	run := RunOnce(func() { calls.Add(1) })
+	start := make(chan struct{})
+	var callers sync.WaitGroup
+	for range 32 {
+		callers.Add(1)
+		go func() {
+			defer callers.Done()
+			<-start
+			run()
+		}()
+	}
+	close(start)
+	callers.Wait()
+
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("callback ran %d times, want 1", got)
 	}
 }
 
